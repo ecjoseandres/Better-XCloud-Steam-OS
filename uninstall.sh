@@ -26,16 +26,17 @@ mkdir -p "$data"
 exec 8>"$data/operation.lock"
 flock -n 8 || { echo 'Another install or uninstall is running.' >&2; exit 1; }
 exec 9>"$data/session.lock"
-flock -n 9 || { echo 'Close Better xCloud (including setup windows) and try again.' >&2; exit 1; }
+flock -n 9 || { echo 'Close Xbox Cloud Gaming / Better xCloud (including setup windows) and try again.' >&2; exit 1; }
 # Stop on unsafe/ambiguous Steam state; leave a functioning launcher for retry.
 python3 "$source_dir/steam_shortcuts.py" remove "${steam_user[@]}"
 rm -f -- "$HOME/.local/share/applications/better-xcloud-steamos.desktop" \
           "$HOME/.local/share/applications/better-xcloud-steamos-setup.desktop"
 if [[ $purge == 1 ]]; then
-    rm -rf -- "$HOME/.var/app/com.google.Chrome/config/better-xcloud-steamos"
+    rm -rf -- "$HOME/.var/app/com.google.Chrome/config/xbox-cloud-steamos"
 fi
 for file in launch.sh uninstall.sh steam_shortcuts.py README.md; do
     rm -f -- "$data/$file"
 done
-echo 'Removed Better xCloud launchers and managed Steam shortcuts. Chrome and normal Chrome data are untouched.'
+echo 'Removed Xbox Cloud Gaming launchers and managed Steam shortcuts. Chrome and normal Chrome data are untouched.'
 echo "Shortcut backups, if any, remain in $data/backups. Dedicated profile kept unless --purge-profile was used."
+echo 'Any legacy Better xCloud profile is retained separately and was not modified.'

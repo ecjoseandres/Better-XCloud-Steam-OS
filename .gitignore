@@ -1,5 +1,6 @@
 # Browser state, credentials and machine-specific configuration never belong here.
 **/better-xcloud-steamos-profile/
+**/xbox-cloud-steamos-profile/
 **/profile/
 **/profiles/
 **/User Data/

@@ -108,6 +108,45 @@ class ShortcutsTests(unittest.TestCase):
         self.assertEqual(steam.updated(custom, self.launcher, "add"), custom)
         self.assertEqual(steam.updated(custom, self.launcher, "remove"), self.original)
 
+    @patch.object(steam, "steam_running", return_value=False)
+    def test_legacy_shortcut_migration_backs_up_and_preserves_identity(self, _):
+        nodes = steam.decode(steam.updated(self.original, self.launcher, "add"))
+        legacy = nodes[0].value[1]
+        for item in legacy.value:
+            if item.key == "AppName":
+                item.value = "Better xCloud"
+            elif item.key == "appid":
+                item.value = struct.pack("<I", 0x8F123456)
+            elif item.key == "LaunchOptions":
+                item.value = "--setup"
+        before = steam.encode(nodes)
+        self.path.write_bytes(before)
+        steam.edit_file(self.path, self.launcher, "add", self.backups)
+        after = self.path.read_bytes()
+        entries = steam.decode(after)[0].value
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(steam.field(entries[1].value, "AppName"), "Xbox Cloud Gaming")
+        self.assertEqual(steam.field(entries[1].value, "appid"), struct.pack("<I", 0x8F123456))
+        self.assertEqual(steam.field(entries[1].value, "LaunchOptions"), "--setup")
+        self.assertEqual(steam.encode(entries[:1]), steam.encode([self.other]))
+        self.assertEqual(next(self.backups.glob("*/shortcuts.vdf")).read_bytes(), before)
+        steam.edit_file(self.path, self.launcher, "add", self.backups)
+        self.assertEqual(self.path.read_bytes(), after)
+        self.assertEqual(len(list(self.backups.iterdir())), 1)
+
+    def test_legacy_rename_deferred_with_steam_open(self):
+        nodes = steam.decode(steam.updated(self.original, self.launcher, "add"))
+        for item in nodes[0].value[1].value:
+            if item.key == "AppName":
+                item.value = "Better xCloud"
+        before = steam.encode(nodes)
+        self.path.write_bytes(before)
+        with patch.object(steam, "steam_running", return_value=True):
+            with self.assertRaisesRegex(ValueError, "Fully exit Steam"):
+                steam.edit_file(self.path, self.launcher, "add", self.backups)
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertFalse(self.backups.exists())
+
     def test_appid_collision_refused(self):
         generated = steam.shortcut(self.launcher)
         self.other.value.append(steam.Node(2, "appid", steam.field(generated.value, "appid")))
@@ -157,7 +196,10 @@ class ShellIntegrationTests(unittest.TestCase):
         self.bin = self.home / "bin"
         self.bin.mkdir()
         self.data = self.home / ".local/share/better-xcloud-steamos"
-        self.profile = self.home / ".var/app/com.google.Chrome/config/better-xcloud-steamos"
+        self.profile = self.home / ".var/app/com.google.Chrome/config/xbox-cloud-steamos"
+        self.legacy_profile = self.home / ".var/app/com.google.Chrome/config/better-xcloud-steamos"
+        self.legacy_profile.mkdir(parents=True)
+        self.legacy_profile.joinpath("sentinel").write_text("legacy extensions and login")
         self.normal = self.home / ".var/app/com.google.Chrome/config/google-chrome/Default/Preferences"
         self.normal.parent.mkdir(parents=True)
         self.normal.write_text('{"normal_profile": "keep me"}')
@@ -208,6 +250,8 @@ if args[0] == "run":
         self.assertEqual(result.returncode, 0, result.stderr)
         desktop = self.home / ".local/share/applications/better-xcloud-steamos.desktop"
         self.assertIn(f'Exec="{self.data}/launch.sh"', desktop.read_text())
+        self.assertIn("Name=Xbox Cloud Gaming\n", desktop.read_text())
+        self.assertEqual(self.legacy_profile.joinpath("sentinel").read_text(), "legacy extensions and login")
 
     def test_launch_kiosk_and_setup_profile_and_permissions(self):
         self.marker.touch()
@@ -223,8 +267,22 @@ if args[0] == "run":
             self.assertNotIn("--disable-web-security", args)
         self.assertIn("--kiosk", kiosk)
         self.assertNotIn("--kiosk", setup)
-        self.assertIn("chrome://extensions/", setup)
-        self.assertIn("https://better-xcloud.github.io/chromium/", setup)
+        for args in (kiosk, setup):
+            self.assertEqual([arg for arg in args if arg.startswith("https://")],
+                             ["https://play.xbox.com/"])
+            self.assertNotIn(f"--user-data-dir={self.legacy_profile}", args)
+        self.assertNotIn("chrome://extensions/", setup)
+
+    def test_default_install_opens_only_official_login_and_headless_install_opens_nothing(self):
+        self.run_script("install.sh", "--skip-steam", env={**self.env, "DISPLAY": ":1"})
+        runs = [args for args in self.calls() if args[0] == "run"]
+        self.assertEqual(len(runs), 1)
+        self.assertNotIn("--kiosk", runs[0])
+        self.assertEqual([arg for arg in runs[0] if arg.startswith("https://")],
+                         ["https://play.xbox.com/"])
+        self.run_script("install.sh", "--no-setup", "--skip-steam",
+                        env={**self.env, "DISPLAY": ":1"})
+        self.assertEqual(len([args for args in self.calls() if args[0] == "run"]), 1)
 
     def test_missing_chrome_is_actionable(self):
         result = self.run_script("launch.sh", success=False)
@@ -270,6 +328,7 @@ if args[0] == "run":
         self.run_script("uninstall.sh", "--purge-profile")
         self.assertFalse(self.profile.exists())
         self.assertTrue(self.normal.exists())
+        self.assertEqual(self.legacy_profile.joinpath("sentinel").read_text(), "legacy extensions and login")
 
     def test_unsafe_shortcuts_stop_uninstall_before_removal(self):
         self.run_script("install.sh", "--no-setup", "--skip-steam")

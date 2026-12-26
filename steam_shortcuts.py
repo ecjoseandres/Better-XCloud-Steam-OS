@@ -121,7 +121,7 @@ def steam_accounts(home: Path) -> list[Path]:
 
 def shortcut(launcher: Path) -> Node:
     exe = f'"{launcher}"'
-    name = "Better xCloud"
+    name = "Xbox Cloud Gaming"
     appid = zlib.crc32((exe + name).encode()) | 0x80000000
 
     def text(key, value):
@@ -152,7 +152,14 @@ def updated(raw: bytes | None, launcher: Path, action: str) -> bytes | None:
     owned = [n for n in entries if field(n.value, "Exe") == f'"{launcher}"']
     if action == "add":
         if len(owned) == 1:
-            return raw  # Preserve user edits, controller identity and appid.
+            # Migrate only the old default label, keeping its appid and all other
+            # fields so existing Steam Input mappings and user edits survive.
+            if field(owned[0].value, "AppName") == "Better xCloud":
+                for item in owned[0].value:
+                    if item.kind == 1 and item.key.casefold() == "appname":
+                        item.value = "Xbox Cloud Gaming"
+                return encode(root)
+            return raw
         if len(owned) > 1:
             raise ValueError("Multiple managed shortcuts found; remove duplicates in Steam")
         new_entry = shortcut(launcher)
@@ -224,8 +231,9 @@ def desktop_files(home: Path, launcher: Path):
             value = value.replace(char, "\\" + char)
         return '"' + value + '"'
 
-    for suffix, title, option in [("", "Better xCloud", ""),
-                                   ("-setup", "Better xCloud Setup", " --setup")]:
+    # Keep legacy desktop IDs and runtime paths for seamless installed upgrades.
+    for suffix, title, option in [("", "Xbox Cloud Gaming", ""),
+                                   ("-setup", "Xbox Cloud Gaming Setup", " --setup")]:
         # Backslashes in the Exec value must also survive the desktop string layer.
         exe = (quote(str(launcher)) + option).replace("\\", "\\\\")
         content = ("[Desktop Entry]\nType=Application\nVersion=1.0\n"

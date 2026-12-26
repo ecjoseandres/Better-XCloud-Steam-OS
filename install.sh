@@ -28,7 +28,7 @@ mkdir -p "$data"
 exec 8>"$data/operation.lock"
 flock -n 8 || { echo 'Another install or uninstall is running.' >&2; exit 1; }
 exec 9>"$data/session.lock"
-flock -n 9 || { echo 'Close Better xCloud (including setup windows) and try again.' >&2; exit 1; }
+flock -n 9 || { echo 'Close Xbox Cloud Gaming / Better xCloud (including setup windows) and try again.' >&2; exit 1; }
 
 if ! flatpak info com.google.Chrome >/dev/null 2>&1; then
     echo 'Installing Chrome from Flathub in your user account...'
@@ -43,7 +43,7 @@ for file in launch.sh uninstall.sh steam_shortcuts.py README.md; do
         mv -f -- "$data/.$file.new" "$data/$file"
     fi
 done
-profile="$HOME/.var/app/com.google.Chrome/config/better-xcloud-steamos"
+profile="$HOME/.var/app/com.google.Chrome/config/xbox-cloud-steamos"
 mkdir -p "$profile"
 chmod 700 "$profile"
 python3 "$data/steam_shortcuts.py" desktop
@@ -54,8 +54,9 @@ if [[ $skip_steam == 0 ]]; then
     fi
 fi
 echo "Installed. Gaming launcher: $data/launch.sh"
-echo 'Steam: select Gamepad with Mouse Trackpad and enable Steam Input for Better xCloud.'
-echo 'First setup: install Tampermonkey, allow user scripts, then install Better xCloud from its official guide.'
+echo 'Steam: select Gamepad with Mouse Trackpad and enable Steam Input for Xbox Cloud Gaming.'
+echo 'First setup: sign in to Xbox. No extensions or userscripts are required.'
+echo 'Optional PWA: in setup mode use Chrome menu > Cast, save, and share > Install page as app.'
 flock -u 9
 exec 9>&-
 flock -u 8
