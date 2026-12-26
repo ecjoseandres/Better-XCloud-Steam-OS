@@ -1,0 +1,31 @@
+# Browser state, credentials and machine-specific configuration never belong here.
+**/better-xcloud-steamos-profile/
+**/profile/
+**/profiles/
+**/User Data/
+**/Default/
+**/Local State
+**/Singleton*
+**/Cookies*
+**/Login Data*
+**/Web Data*
+**/Preferences
+**/Secure Preferences
+.env
+.env.*
+*.token
+*.pem
+*.key
+credentials*
+tokens*
+local.conf
+config.local.*
+*.local.json
+backups/
+*.vdf
+*.bak
+*.log
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
