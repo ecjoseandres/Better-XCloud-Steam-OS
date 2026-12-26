@@ -15,8 +15,8 @@ supported region and any subscription required by your chosen games are needed.
 Switch to **SteamOS Desktop Mode**, open Konsole, and run:
 
 ```bash
-git clone https://github.com/ecjoseandres/better-xcloud-steamos.git
-cd better-xcloud-steamos
+git clone https://github.com/ecjoseandres/Better-XCloud-Steam-OS.git
+cd Better-XCloud-Steam-OS
 bash install.sh
 ```
 
